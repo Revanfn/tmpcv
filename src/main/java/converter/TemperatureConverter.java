@@ -3,51 +3,35 @@ package converter;
 import enums.TempUnit;
 import model.Temperature;
 
+import java.util.Objects;
+
 public class TemperatureConverter {
 
     public static Temperature convertTemperature(Temperature toConvert, TempUnit targetUnit) {
+        Objects.requireNonNull(toConvert, "For a temperature to be convertible it must not be null");
+        Objects.requireNonNull(targetUnit, "For a temperature to be convertible to another unit, the given unit must not be null");
+
         if (toConvert.getUnit().equals(targetUnit)) return new Temperature(toConvert);
 
-        return switch (targetUnit) {
-            case CELSIUS -> toCelsius(toConvert);
-            case FAHRENHEIT -> toFahrenheit(toConvert);
-            case KELVIN -> toKelvin(toConvert);
-        };
-    }
-
-    private static Temperature toCelsius(Temperature toConvert) {
-        if (toConvert.getUnit().equals(TempUnit.CELSIUS)) return new Temperature(toConvert);
-        double newAmount = 0;
-        if (toConvert.getUnit().equals(TempUnit.KELVIN)) {
-            newAmount = toConvert.getAmount() - 273.15;
-        }
-        if (toConvert.getUnit().equals(TempUnit.FAHRENHEIT)) {
-            newAmount = (toConvert.getAmount() - 32) * 5. / 9.;
-        }
-        return new Temperature(newAmount, TempUnit.CELSIUS);
-    }
-
-    private static Temperature toFahrenheit(Temperature toConvert) {
-        if (toConvert.getUnit().equals(TempUnit.FAHRENHEIT)) return new Temperature(toConvert);
-        double newAmount = 0;
-        if (toConvert.getUnit().equals(TempUnit.CELSIUS)) {
-            newAmount = toConvert.getAmount() * 9. / 5. + 32;
-        }
-        if (toConvert.getUnit().equals(TempUnit.KELVIN)) {
-            newAmount = (toConvert.getAmount() - 273.15) * 9. / 5. + 32;
-        }
-        return new Temperature(newAmount, TempUnit.FAHRENHEIT);
+        Temperature kelvinTemp = toKelvin(toConvert);
+        return fromKelvin(kelvinTemp, targetUnit);
     }
 
     private static Temperature toKelvin(Temperature toConvert) {
-        if (toConvert.getUnit().equals(TempUnit.KELVIN)) return new Temperature(toConvert);
-        double newAmount = 0;
-        if (toConvert.getUnit().equals(TempUnit.CELSIUS)) {
-            newAmount = toConvert.getAmount() + 273.15;
-        }
-        if (toConvert.getUnit().equals(TempUnit.FAHRENHEIT)) {
-            newAmount = (toConvert.getAmount() - 32) * 5. / 9. + 273.15;
-        }
-        return new Temperature(newAmount, TempUnit.KELVIN);
+        double amount = switch (toConvert.getUnit()) {
+            case KELVIN -> toConvert.getAmount();
+            case CELSIUS -> toConvert.getAmount() + 273.15;
+            case FAHRENHEIT -> (toConvert.getAmount() - 32) * 5. / 9. + 273.15;
+        };
+        return new Temperature(amount, TempUnit.KELVIN);
+    }
+
+    private static Temperature fromKelvin(Temperature kelvinTemp, TempUnit targetUnit) {
+        double amount = switch (targetUnit) {
+            case CELSIUS -> kelvinTemp.getAmount() - 273.15;
+            case FAHRENHEIT -> (kelvinTemp.getAmount() - 273.15) * 9. / 5. + 32;
+            case KELVIN -> kelvinTemp.getAmount();
+        };
+        return new Temperature(amount, targetUnit);
     }
 }
