@@ -1,37 +1,61 @@
 package converter;
 
-import enums.TempUnit;
-import model.Temperature;
+import exception.InconvertibleUnitException;
+import model.Measurement;
+import unit.TempUnit;
+import unit.Unit;
 
 import java.util.Objects;
 
-public class TemperatureConverter {
+public class TemperatureConverter implements UnitConverter {
 
-    public static Temperature convertTemperature(Temperature toConvert, TempUnit targetUnit) {
-        Objects.requireNonNull(toConvert, "For a temperature to be convertible it must not be null");
-        Objects.requireNonNull(targetUnit, "For a temperature to be convertible to another unit, the given unit must not be null");
+    public Measurement convertTemperature(Measurement toConvert, TempUnit targetUnit) {
+        TempUnit sourceUnit = (TempUnit) toConvert.getUnit();
+        if (sourceUnit == targetUnit) {
+            return new Measurement(toConvert);
+        }
 
-        if (toConvert.getUnit().equals(targetUnit)) return new Temperature(toConvert);
+        double kelvinTemp = toKelvin(toConvert.getAmount(), sourceUnit);
+        double targetTemp = fromKelvin(kelvinTemp, targetUnit);
 
-        Temperature kelvinTemp = toKelvin(toConvert);
-        return fromKelvin(kelvinTemp, targetUnit);
+        return new Measurement(targetTemp, targetUnit);
     }
 
-    private static Temperature toKelvin(Temperature toConvert) {
-        double amount = switch (toConvert.getUnit()) {
-            case KELVIN -> toConvert.getAmount();
-            case CELSIUS -> toConvert.getAmount() + 273.15;
-            case FAHRENHEIT -> (toConvert.getAmount() - 32) * 5. / 9. + 273.15;
-        };
-        return new Temperature(amount, TempUnit.KELVIN);
+    @Override
+    public void validateConversionInput(Measurement toConvert, Unit targetUnit) throws InconvertibleUnitException {
+        Objects.requireNonNull(toConvert, "For a Measurement to be convertible it must not be null");
+        Objects.requireNonNull(targetUnit, "For a Measurement to be convertible to another unit, the given unit must not be null");
+
+        Unit sourceUnit = toConvert.getUnit();
+        if (!this.supportsConversion(sourceUnit, targetUnit)) {
+            throw new InconvertibleUnitException(String.format("Temperature conversion was invoked with invalid Units: '%s' (source), '%s' (target)", sourceUnit, targetUnit));
+        }
     }
 
-    private static Temperature fromKelvin(Temperature kelvinTemp, TempUnit targetUnit) {
-        double amount = switch (targetUnit) {
-            case CELSIUS -> kelvinTemp.getAmount() - 273.15;
-            case FAHRENHEIT -> (kelvinTemp.getAmount() - 273.15) * 9. / 5. + 32;
-            case KELVIN -> kelvinTemp.getAmount();
+    private double toKelvin(double value, TempUnit sourceUnit) {
+        return switch (sourceUnit) {
+            case KELVIN -> value;
+            case CELSIUS -> value + 273.15;
+            case FAHRENHEIT -> (value - 32) * 5. / 9. + 273.15;
         };
-        return new Temperature(amount, targetUnit);
+    }
+
+    private double fromKelvin(double kelvinValue, TempUnit targetUnit) {
+        return switch (targetUnit) {
+            case CELSIUS -> kelvinValue - 273.15;
+            case FAHRENHEIT -> (kelvinValue - 273.15) * 9. / 5. + 32;
+            case KELVIN -> kelvinValue;
+        };
+    }
+
+    @Override
+    public boolean supportsConversion(Unit source, Unit target) {
+        return source instanceof TempUnit && target instanceof TempUnit;
+    }
+
+    @Override
+    public Measurement convert(Measurement source, Unit targetUnit) throws InconvertibleUnitException {
+        validateConversionInput(source, targetUnit);
+        return convertTemperature(source, (TempUnit) targetUnit);
     }
 }
